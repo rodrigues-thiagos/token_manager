@@ -1,8 +1,8 @@
-defmodule TokenManager.Tokens.TokenUsagePersistenceTest do
+defmodule TokenManager.Data.Schemas.TokenUsagePersistenceTest do
   use TokenManager.DataCase, async: true
 
+  alias TokenManager.Data.Schemas.{Token, TokenUsage}
   alias TokenManager.Repo
-  alias TokenManager.Tokens.{Token, TokenUsage}
 
   setup do
     token = Repo.insert!(%Token{})

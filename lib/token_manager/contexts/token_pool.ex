@@ -1,11 +1,10 @@
-defmodule TokenManager.Tokens.TokenPool do
-  alias TokenManager.Repo
-  alias TokenManager.Tokens.Token
+defmodule TokenManager.Contexts.TokenPool do
+  alias TokenManager.Data.Repositories.Tokens.TokenRepository
 
   @pool_size 100
 
   def initialize! do
-    case Repo.aggregate(Token, :count) do
+    case TokenRepository.count() do
       0 ->
         now = DateTime.utc_now()
 
@@ -17,7 +16,7 @@ defmodule TokenManager.Tokens.TokenPool do
             }
           end)
 
-        {@pool_size, _} = Repo.insert_all(Token, tokens)
+        @pool_size = TokenRepository.insert_all(tokens)
 
         :ok
 

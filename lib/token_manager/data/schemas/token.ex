@@ -1,7 +1,7 @@
-defmodule TokenManager.Tokens.Token do
+defmodule TokenManager.Data.Schemas.Token do
   use Ecto.Schema
 
-  alias TokenManager.Tokens.TokenUsage
+  alias TokenManager.Data.Schemas.TokenUsage
 
   @primary_key {:id, :binary_id, autogenerate: true}
 
