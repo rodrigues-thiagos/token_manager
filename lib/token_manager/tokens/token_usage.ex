@@ -6,7 +6,7 @@ defmodule TokenManager.Tokens.TokenUsage do
   alias TokenManager.Tokens.Token
 
   @primary_key {:id, :binary_id, autogenerate: true}
-  @foreign_key_type :binary_id
+  @foreign_key_type Ecto.UUID
 
   schema "token_usages" do
     belongs_to :token, Token
