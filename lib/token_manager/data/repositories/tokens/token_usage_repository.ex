@@ -15,4 +15,18 @@ defmodule TokenManager.Data.Repositories.Tokens.TokenUsageRepository do
     |> TokenUsageQueries.expired(now)
     |> Repo.update_all(set: [released_at: now])
   end
+
+  def get_oldest_active(now) do
+    TokenUsageQueries.query()
+    |> TokenUsageQueries.active(now)
+    |> TokenUsageQueries.order_by_oldest()
+    |> TokenUsageQueries.limit_one()
+    |> Repo.one()
+  end
+
+  def release(usage, now) do
+    usage
+    |> Ecto.Changeset.change(released_at: now)
+    |> Repo.update()
+  end
 end
