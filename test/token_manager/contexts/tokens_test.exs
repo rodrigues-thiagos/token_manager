@@ -1,0 +1,95 @@
+defmodule TokenManager.Contexts.TokensTest do
+  use TokenManager.DataCase, async: true
+
+  alias TokenManager.Contexts.{TokenPool, Tokens}
+  alias TokenManager.Data.Schemas.TokenUsage
+  alias TokenManager.Data.Repositories.Tokens.TokenUsageRepository
+
+  setup do
+    TokenPool.initialize!()
+    :ok
+  end
+
+  describe "allocate_token/1" do
+    test "allocates a token to a user" do
+      user_id = Ecto.UUID.generate()
+
+      assert {:ok, usage} = Tokens.allocate_token(user_id)
+
+      assert usage.user_id == user_id
+      assert is_nil(usage.released_at)
+      assert Repo.get!(TokenUsage, usage.id) == usage
+    end
+
+    test "allocates a token for 120 seconds" do
+      user_id = Ecto.UUID.generate()
+
+      assert {:ok, usage} = Tokens.allocate_token(user_id)
+
+      assert DateTime.diff(
+               usage.expires_at,
+               usage.allocated_at,
+               :second
+             ) == 120
+    end
+
+    test "does not allocate a token that is already active" do
+      user_id = Ecto.UUID.generate()
+
+      assert {:ok, first_usage} = Tokens.allocate_token(user_id)
+      assert {:ok, second_usage} = Tokens.allocate_token(user_id)
+
+      assert first_usage.token_id != second_usage.token_id
+    end
+
+    test "reuses an expired token" do
+      expired_usage = create_expired_usage()
+      user_id = Ecto.UUID.generate()
+
+      assert {:ok, new_usage} = Tokens.allocate_token(user_id)
+
+      previous_usage = Repo.get!(TokenUsage, expired_usage.id)
+
+      assert new_usage.token_id == expired_usage.token_id
+      assert new_usage.id != expired_usage.id
+      assert new_usage.user_id == user_id
+      refute is_nil(previous_usage.released_at)
+    end
+
+    test "rejects an invalid user UUID" do
+      assert {:error, changeset} =
+               Tokens.allocate_token("invalid-uuid")
+
+      refute changeset.valid?
+      assert Keyword.has_key?(changeset.errors, :user_id)
+      assert Repo.aggregate(TokenUsage, :count) == 0
+    end
+
+    test "rolls back expired usage releases when allocation fails" do
+      expired_usage = create_expired_usage()
+
+      assert {:error, _changeset} =
+               Tokens.allocate_token("invalid-uuid")
+
+      usage = Repo.get!(TokenUsage, expired_usage.id)
+
+      assert is_nil(usage.released_at)
+      assert Repo.aggregate(TokenUsage, :count) == 1
+    end
+  end
+
+  defp create_expired_usage do
+    token = Tokens.get_available_token()
+    now = DateTime.utc_now()
+
+    {:ok, usage} =
+      TokenUsageRepository.insert(%{
+        token_id: token.id,
+        user_id: Ecto.UUID.generate(),
+        allocated_at: DateTime.add(now, -180, :second),
+        expires_at: DateTime.add(now, -60, :second)
+      })
+
+    usage
+  end
+end

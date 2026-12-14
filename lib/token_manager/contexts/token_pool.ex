@@ -16,7 +16,7 @@ defmodule TokenManager.Contexts.TokenPool do
             }
           end)
 
-        @pool_size = TokenRepository.insert_all(tokens)
+        {@pool_size, _} = TokenRepository.insert_all(tokens)
 
         :ok
 
