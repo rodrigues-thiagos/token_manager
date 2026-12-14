@@ -2,8 +2,12 @@ defmodule TokenManager.Contexts.TokensTest do
   use TokenManager.DataCase, async: true
 
   alias TokenManager.Contexts.{TokenPool, Tokens}
-  alias TokenManager.Data.Schemas.TokenUsage
-  alias TokenManager.Data.Repositories.Tokens.TokenUsageRepository
+  alias TokenManager.Data.Schemas.{Token, TokenUsage}
+
+  alias TokenManager.Data.Repositories.Tokens.{
+    TokenUsageQueries,
+    TokenUsageRepository
+  }
 
   setup do
     TokenPool.initialize!()
@@ -76,6 +80,42 @@ defmodule TokenManager.Contexts.TokensTest do
       assert is_nil(usage.released_at)
       assert Repo.aggregate(TokenUsage, :count) == 1
     end
+
+    test "reallocates the oldest token when the pool is full" do
+      oldest_usage = fill_pool()
+      user_id = Ecto.UUID.generate()
+
+      assert {:ok, new_usage} = Tokens.allocate_token(user_id)
+
+      previous_usage = Repo.get!(TokenUsage, oldest_usage.id)
+
+      assert new_usage.token_id == oldest_usage.token_id
+      assert new_usage.id != oldest_usage.id
+      assert new_usage.user_id == user_id
+
+      refute is_nil(previous_usage.released_at)
+      assert is_nil(new_usage.released_at)
+
+      assert Repo.aggregate(Token, :count) == 100
+      assert Repo.aggregate(TokenUsage, :count) == 101
+      assert count_active_usages() == 100
+    end
+
+    test "rolls back reallocation when the new usage fails" do
+      oldest_usage = fill_pool()
+
+      assert {:error, changeset} =
+               Tokens.allocate_token("invalid-uuid")
+
+      assert Keyword.has_key?(changeset.errors, :user_id)
+
+      previous_usage = Repo.get!(TokenUsage, oldest_usage.id)
+
+      assert is_nil(previous_usage.released_at)
+      assert Repo.aggregate(Token, :count) == 100
+      assert Repo.aggregate(TokenUsage, :count) == 100
+      assert count_active_usages() == 100
+    end
   end
 
   defp create_expired_usage do
@@ -91,5 +131,37 @@ defmodule TokenManager.Contexts.TokensTest do
       })
 
     usage
+  end
+
+  defp fill_pool do
+    now = DateTime.utc_now()
+
+    Repo.all(Token)
+    |> Enum.with_index()
+    |> Enum.map(fn {token, index} ->
+      allocated_at =
+        if index == 0 do
+          DateTime.add(now, -60, :second)
+        else
+          DateTime.add(now, -30, :second)
+        end
+
+      {:ok, usage} =
+        TokenUsageRepository.insert(%{
+          token_id: token.id,
+          user_id: Ecto.UUID.generate(),
+          allocated_at: allocated_at,
+          expires_at: DateTime.add(allocated_at, 120, :second)
+        })
+
+      usage
+    end)
+    |> List.first()
+  end
+
+  defp count_active_usages do
+    TokenUsageQueries.query()
+    |> TokenUsageQueries.active(DateTime.utc_now())
+    |> Repo.aggregate(:count)
   end
 end
