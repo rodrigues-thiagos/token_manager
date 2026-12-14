@@ -9,12 +9,15 @@ defmodule TokenManager.Data.Repositories.Tokens.TokenQueries do
 
   def available(query, now) do
     from [token: token] in query,
-      left_join: usage in TokenUsage,
-      on:
-        usage.token_id == token.id and
-          is_nil(usage.released_at) and
-          usage.expires_at > ^now,
-      where: is_nil(usage.id)
+      where:
+        not exists(
+          from usage in TokenUsage,
+            where:
+              usage.token_id == parent_as(:token).id and
+                is_nil(usage.released_at) and
+                usage.expires_at > ^now,
+            select: 1
+        )
   end
 
   def order_by_id(query) do
@@ -23,5 +26,9 @@ defmodule TokenManager.Data.Repositories.Tokens.TokenQueries do
 
   def limit_one(query) do
     limit(query, 1)
+  end
+
+  def for_update(query) do
+    lock(query, "FOR UPDATE")
   end
 end
