@@ -1,9 +1,9 @@
-defmodule TokenManager.Tokens.TokenUsage do
+defmodule TokenManager.Data.Schemas.TokenUsage do
   use Ecto.Schema
 
   import Ecto.Changeset
 
-  alias TokenManager.Tokens.Token
+  alias TokenManager.Data.Schemas.Token
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type Ecto.UUID

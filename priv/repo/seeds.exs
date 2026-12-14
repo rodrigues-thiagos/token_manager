@@ -10,6 +10,6 @@
 # We recommend using the bang functions (`insert!`, `update!`
 # and so on) as they will fail if something goes wrong.
 
-alias TokenManager.Tokens.TokenPool
+alias TokenManager.Contexts.TokenPool
 
 TokenPool.initialize!()

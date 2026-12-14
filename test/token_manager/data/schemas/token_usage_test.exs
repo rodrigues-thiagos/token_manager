@@ -1,7 +1,7 @@
-defmodule TokenManager.Tokens.TokenUsageTest do
+defmodule TokenManager.Data.Schemas.TokenUsageTest do
   use ExUnit.Case, async: true
 
-  alias TokenManager.Tokens.TokenUsage
+  alias TokenManager.Data.Schemas.TokenUsage
 
   describe "changeset/2" do
     test "is valid with valid params" do

@@ -1,8 +1,9 @@
-defmodule TokenManager.Tokens.TokenPoolTest do
+defmodule TokenManager.Contexts.TokenPoolTest do
   use TokenManager.DataCase, async: false
 
+  alias TokenManager.Contexts.TokenPool
+  alias TokenManager.Data.Schemas.Token
   alias TokenManager.Repo
-  alias TokenManager.Tokens.{Token, TokenPool}
 
   describe "initialize!/0" do
     test "creates exactly 100 tokens" do
@@ -19,8 +20,8 @@ defmodule TokenManager.Tokens.TokenPoolTest do
       assert length(Enum.uniq(ids)) == 100
 
       assert Enum.all?(ids, fn id ->
-        match?({:ok, _}, Ecto.UUID.cast(id))
-      end)
+               match?({:ok, _}, Ecto.UUID.cast(id))
+             end)
     end
 
     test "preserves existing tokens when initialized again" do
