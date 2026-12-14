@@ -18,4 +18,15 @@ defmodule TokenManager.Data.Repositories.Tokens.TokenRepository do
     |> TokenQueries.limit_one()
     |> Repo.one()
   end
+
+  @doc "Locks the first permanent token until the caller's transaction ends."
+  def lock_pool do
+    TokenQueries.query()
+    |> TokenQueries.order_by_id()
+    |> TokenQueries.limit_one()
+    |> TokenQueries.for_update()
+    |> Repo.one!()
+
+    :ok
+  end
 end

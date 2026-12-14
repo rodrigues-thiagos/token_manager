@@ -14,6 +14,8 @@ defmodule TokenManager.Contexts.Tokens do
 
   def allocate_token(user_id) do
     Repo.transact(fn ->
+      :ok = TokenRepository.lock_pool()
+
       now = DateTime.utc_now()
 
       TokenUsageRepository.release_expired(now)

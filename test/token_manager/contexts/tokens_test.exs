@@ -15,6 +15,14 @@ defmodule TokenManager.Contexts.TokensTest do
   end
 
   describe "allocate_token/1" do
+    test "fails explicitly when the pool has not been initialized" do
+      Repo.delete_all(Token)
+
+      assert_raise Ecto.NoResultsError, fn ->
+        Tokens.allocate_token(Ecto.UUID.generate())
+      end
+    end
+
     test "allocates a token to a user" do
       user_id = Ecto.UUID.generate()
 
@@ -95,6 +103,7 @@ defmodule TokenManager.Contexts.TokensTest do
 
       refute is_nil(previous_usage.released_at)
       assert is_nil(new_usage.released_at)
+      assert DateTime.diff(new_usage.expires_at, new_usage.allocated_at, :second) == 120
 
       assert Repo.aggregate(Token, :count) == 100
       assert Repo.aggregate(TokenUsage, :count) == 101
