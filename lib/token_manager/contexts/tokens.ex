@@ -89,4 +89,16 @@ defmodule TokenManager.Contexts.Tokens do
       {:ok, TokenUsageRepository.list_by_token_id(token_id)}
     end
   end
+
+  def release_all do
+    Repo.transact(fn ->
+      TokenRepository.lock_pool()
+
+      now = DateTime.utc_now()
+
+      {count, _} = TokenUsageRepository.release_all(now)
+
+      {:ok, count}
+    end)
+  end
 end
