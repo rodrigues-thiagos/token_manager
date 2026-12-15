@@ -2,6 +2,8 @@ defmodule TokenManagerWeb.TokenUsageControllerTest do
   use TokenManagerWeb.ConnCase, async: true
 
   alias TokenManager.Contexts.{TokenPool, Tokens}
+  alias TokenManager.Data.Schemas.Token
+  alias TokenManager.Repo
 
   setup do
     :ok = TokenPool.initialize!()
@@ -56,7 +58,7 @@ defmodule TokenManagerWeb.TokenUsageControllerTest do
       conn = get(conn, "/api/tokens/#{token_id}/usages")
 
       assert json_response(conn, 404) == %{
-               "error" => "Token not found"
+               "errors" => %{"detail" => "Token not found"}
              }
     end
 
@@ -64,7 +66,7 @@ defmodule TokenManagerWeb.TokenUsageControllerTest do
       conn = get(conn, "/api/tokens/invalid-uuid/usages")
 
       assert json_response(conn, 400) == %{
-               "error" => "Invalid token ID"
+               "errors" => %{"detail" => "Invalid token ID"}
              }
     end
   end
@@ -99,7 +101,7 @@ defmodule TokenManagerWeb.TokenUsageControllerTest do
       conn = post(conn, "/api/token-usages", %{user_id: "invalid-uuid"})
 
       assert json_response(conn, 400) == %{
-               "error" => "Invalid user ID"
+               "errors" => %{"detail" => "Invalid user ID"}
              }
     end
 
@@ -107,7 +109,7 @@ defmodule TokenManagerWeb.TokenUsageControllerTest do
       conn = post(conn, "/api/token-usages", %{})
 
       assert json_response(conn, 400) == %{
-               "error" => "User ID is required"
+               "errors" => %{"detail" => "User ID is required"}
              }
     end
 
@@ -115,7 +117,7 @@ defmodule TokenManagerWeb.TokenUsageControllerTest do
       conn = post(conn, "/api/token-usages", %{user_id: nil})
 
       assert json_response(conn, 400) == %{
-               "error" => "Invalid user ID"
+               "errors" => %{"detail" => "Invalid user ID"}
              }
     end
 
@@ -123,7 +125,36 @@ defmodule TokenManagerWeb.TokenUsageControllerTest do
       conn = post(conn, "/api/token-usages", %{user_id: 123})
 
       assert json_response(conn, 400) == %{
-               "error" => "Invalid user ID"
+               "errors" => %{"detail" => "Invalid user ID"}
+             }
+    end
+
+    test "requires the user ID in the body even when present in the query", %{conn: conn} do
+      conn = post(conn, "/api/token-usages?user_id=#{Ecto.UUID.generate()}", %{})
+
+      assert json_response(conn, 400) == %{
+               "errors" => %{"detail" => "User ID is required"}
+             }
+    end
+
+    test "uses the JSON body user ID when it conflicts with the query", %{conn: conn} do
+      user_id = Ecto.UUID.generate()
+      body = Jason.encode!(%{user_id: user_id})
+
+      conn =
+        conn
+        |> put_req_header("content-type", "application/json")
+        |> post("/api/token-usages?user_id=#{Ecto.UUID.generate()}", body)
+
+      assert %{"data" => %{"user_id" => ^user_id}} = json_response(conn, 201)
+    end
+
+    test "returns 503 when the pool is not initialized", %{conn: conn} do
+      Repo.delete_all(Token)
+      conn = post(conn, "/api/token-usages", %{user_id: Ecto.UUID.generate()})
+
+      assert json_response(conn, 503) == %{
+               "errors" => %{"detail" => "Token pool is not initialized"}
              }
     end
   end

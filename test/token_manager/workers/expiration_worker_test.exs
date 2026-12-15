@@ -2,7 +2,7 @@ defmodule TokenManager.Workers.ExpirationWorkerTest do
   use TokenManager.DataCase, async: false
 
   alias TokenManager.Contexts.{TokenPool, Tokens}
-  alias TokenManager.Data.Schemas.TokenUsage
+  alias TokenManager.Data.Schemas.{Token, TokenUsage}
   alias TokenManager.Data.Repositories.Tokens.TokenUsageRepository
   alias TokenManager.Workers.ExpirationWorker
   alias TokenManager.Repo
@@ -16,6 +16,21 @@ defmodule TokenManager.Workers.ExpirationWorkerTest do
     pid = start_supervised!({ExpirationWorker, interval: 10})
 
     assert Process.alive?(pid)
+  end
+
+  test "keeps the same process running when the pool is initialized later" do
+    Repo.delete_all(Token)
+    pid = start_supervised!({ExpirationWorker, interval: 60_000})
+
+    send(pid, :release_expired)
+    assert :sys.get_state(pid) == 60_000
+
+    :ok = TokenPool.initialize!()
+    usage = create_expired_usage()
+
+    send(pid, :release_expired)
+    assert :sys.get_state(pid) == 60_000
+    assert %DateTime{} = Repo.get!(TokenUsage, usage.id).released_at
   end
 
   test "automatically releases expired usages" do

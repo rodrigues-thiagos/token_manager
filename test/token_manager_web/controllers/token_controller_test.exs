@@ -2,6 +2,8 @@ defmodule TokenManagerWeb.TokenControllerTest do
   use TokenManagerWeb.ConnCase, async: true
 
   alias TokenManager.Contexts.{TokenPool, Tokens}
+  alias TokenManager.Data.Schemas.Token
+  alias TokenManager.Repo
 
   setup do
     :ok = TokenPool.initialize!()
@@ -84,7 +86,7 @@ defmodule TokenManagerWeb.TokenControllerTest do
       conn = get(conn, "/api/tokens/#{token_id}")
 
       assert json_response(conn, 404) == %{
-               "error" => "Token not found"
+               "errors" => %{"detail" => "Token not found"}
              }
     end
 
@@ -92,7 +94,7 @@ defmodule TokenManagerWeb.TokenControllerTest do
       conn = get(conn, "/api/tokens/invalid-uuid")
 
       assert json_response(conn, 400) == %{
-               "error" => "Invalid token ID"
+               "errors" => %{"detail" => "Invalid token ID"}
              }
     end
   end
@@ -117,6 +119,15 @@ defmodule TokenManagerWeb.TokenControllerTest do
 
       assert json_response(conn, 200) == %{
                "data" => %{"released_count" => 0}
+             }
+    end
+
+    test "returns 503 when the pool is not initialized", %{conn: conn} do
+      Repo.delete_all(Token)
+      conn = post(conn, "/api/tokens/release-all")
+
+      assert json_response(conn, 503) == %{
+               "errors" => %{"detail" => "Token pool is not initialized"}
              }
     end
   end

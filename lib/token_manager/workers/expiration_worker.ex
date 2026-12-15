@@ -20,9 +20,10 @@ defmodule TokenManager.Workers.ExpirationWorker do
 
   @impl true
   def handle_info(:release_expired, interval) do
-    {:ok, _count} = Tokens.release_expired()
-
-    schedule_expiration(interval)
+    case Tokens.release_expired() do
+      {:ok, _count} -> schedule_expiration(interval)
+      {:error, :pool_not_initialized} -> schedule_expiration(interval)
+    end
 
     {:noreply, interval}
   end

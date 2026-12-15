@@ -11,8 +11,8 @@ defmodule TokenManagerWeb.TokenUsageController do
     end
   end
 
-  def create(conn, %{"user_id" => user_id}) do
-    with {:ok, _} <- validate_user_id(user_id),
+  def create(%{body_params: %{"user_id" => user_id}} = conn, _params) do
+    with :ok <- validate_user_id(user_id),
          {:ok, usage} <- Tokens.allocate_token(user_id) do
       conn
       |> put_status(:created)
@@ -26,7 +26,7 @@ defmodule TokenManagerWeb.TokenUsageController do
 
   defp validate_user_id(user_id) do
     case Ecto.UUID.dump(user_id) do
-      {:ok, uuid} -> {:ok, uuid}
+      {:ok, _uuid} -> :ok
       :error -> {:error, :invalid_user_id}
     end
   end
