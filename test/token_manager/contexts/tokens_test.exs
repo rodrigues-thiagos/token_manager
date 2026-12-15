@@ -160,6 +160,168 @@ defmodule TokenManager.Contexts.TokensTest do
     end
   end
 
+  describe "list_tokens/0" do
+    test "lists all tokens as available when there are no usages" do
+      tokens = Tokens.list_tokens()
+
+      assert length(tokens) == 100
+
+      assert Enum.all?(tokens, fn token ->
+               token.available and
+                 is_nil(token.user_id) and
+                 is_nil(token.allocated_at) and
+                 is_nil(token.expires_at)
+             end)
+    end
+
+    test "includes active usage details for occupied tokens" do
+      user_id = Ecto.UUID.generate()
+
+      assert {:ok, usage} = Tokens.allocate_token(user_id)
+
+      tokens = Tokens.list_tokens()
+
+      token = Enum.find(tokens, &(&1.id == usage.token_id))
+
+      assert length(tokens) == 100
+      assert token.available == false
+      assert token.user_id == user_id
+      assert token.allocated_at == usage.allocated_at
+      assert token.expires_at == usage.expires_at
+
+      assert Enum.count(tokens, & &1.available) == 99
+    end
+
+    test "lists tokens with expired open usages as available" do
+      usage = create_expired_usage()
+
+      tokens = Tokens.list_tokens()
+
+      token = Enum.find(tokens, &(&1.id == usage.token_id))
+
+      assert token.available == true
+      assert token.user_id == nil
+      assert token.allocated_at == nil
+      assert token.expires_at == nil
+
+      assert Repo.get!(TokenUsage, usage.id).released_at == nil
+    end
+
+    test "lists tokens with released usages as available" do
+      usage = create_expired_usage()
+
+      assert {:ok, 1} = Tokens.release_expired()
+
+      tokens = Tokens.list_tokens()
+
+      token = Enum.find(tokens, &(&1.id == usage.token_id))
+
+      assert token.available == true
+      assert token.user_id == nil
+      assert token.allocated_at == nil
+      assert token.expires_at == nil
+    end
+  end
+
+  describe "get_token/1" do
+    test "returns an available token" do
+      token = Tokens.get_available_token()
+
+      assert {:ok, result} = Tokens.get_token(token.id)
+
+      assert result.id == token.id
+      assert result.available == true
+      assert result.user_id == nil
+      assert result.allocated_at == nil
+      assert result.expires_at == nil
+    end
+
+    test "returns an occupied token with its active usage details" do
+      user_id = Ecto.UUID.generate()
+
+      assert {:ok, usage} = Tokens.allocate_token(user_id)
+      assert {:ok, token} = Tokens.get_token(usage.token_id)
+
+      assert token.id == usage.token_id
+      assert token.available == false
+      assert token.user_id == user_id
+      assert token.allocated_at == usage.allocated_at
+      assert token.expires_at == usage.expires_at
+    end
+
+    test "returns a token with an expired usage as available" do
+      usage = create_expired_usage()
+
+      assert {:ok, token} = Tokens.get_token(usage.token_id)
+
+      assert token.available == true
+      assert token.user_id == nil
+      assert token.allocated_at == nil
+      assert token.expires_at == nil
+    end
+
+    test "returns an error when the token does not exist" do
+      assert {:error, :not_found} =
+               Tokens.get_token(Ecto.UUID.generate())
+    end
+
+    test "returns an error when the token ID is invalid" do
+      assert {:error, :invalid_token_id} =
+               Tokens.get_token("invalid-uuid")
+    end
+  end
+
+  describe "list_token_usages/1" do
+    test "returns an empty history for an unused token" do
+      token = Tokens.get_available_token()
+
+      assert {:ok, []} = Tokens.list_token_usages(token.id)
+    end
+
+    test "returns usage history ordered from newest to oldest" do
+      expired_usage = create_expired_usage()
+
+      assert {:ok, current_usage} =
+               Tokens.allocate_token(Ecto.UUID.generate())
+
+      assert current_usage.token_id == expired_usage.token_id
+
+      assert {:ok, other_usage} =
+               Tokens.allocate_token(Ecto.UUID.generate())
+
+      assert other_usage.token_id != current_usage.token_id
+
+      assert {:ok, [newest, oldest]} =
+               Tokens.list_token_usages(current_usage.token_id)
+
+      assert newest.id == current_usage.id
+      assert newest.released_at == nil
+
+      assert oldest.id == expired_usage.id
+      assert %DateTime{} = oldest.released_at
+    end
+
+    test "includes expired usages that have not been released" do
+      usage = create_expired_usage()
+
+      assert {:ok, [result]} =
+               Tokens.list_token_usages(usage.token_id)
+
+      assert result.id == usage.id
+      assert result.released_at == nil
+    end
+
+    test "returns an error when the token does not exist" do
+      assert {:error, :not_found} =
+               Tokens.list_token_usages(Ecto.UUID.generate())
+    end
+
+    test "returns an error when the token ID is invalid" do
+      assert {:error, :invalid_token_id} =
+               Tokens.list_token_usages("invalid-uuid")
+    end
+  end
+
   defp create_expired_usage do
     token = Tokens.get_available_token()
     now = DateTime.utc_now()
