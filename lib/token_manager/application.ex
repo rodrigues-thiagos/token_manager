@@ -18,6 +18,8 @@ defmodule TokenManager.Application do
       TokenManagerWeb.Endpoint
     ]
 
+    children = children ++ expiration_worker_children()
+
     # See https://hexdocs.pm/elixir/Supervisor.html
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: TokenManager.Supervisor]
@@ -30,5 +32,17 @@ defmodule TokenManager.Application do
   def config_change(changed, _new, removed) do
     TokenManagerWeb.Endpoint.config_change(changed, removed)
     :ok
+  end
+
+  defp expiration_worker_children do
+    config = Application.get_env(:token_manager, :expiration_worker)
+
+    if Keyword.fetch!(config, :enabled) do
+      interval = Keyword.fetch!(config, :interval)
+
+      [{TokenManager.Workers.ExpirationWorker, interval: interval}]
+    else
+      []
+    end
   end
 end
