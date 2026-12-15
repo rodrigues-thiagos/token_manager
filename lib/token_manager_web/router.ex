@@ -7,6 +7,13 @@ defmodule TokenManagerWeb.Router do
 
   scope "/api", TokenManagerWeb do
     pipe_through :api
+
+    get "/tokens", TokenController, :index
+    get "/tokens/:id", TokenController, :show
+    get "/tokens/:token_id/usages", TokenUsageController, :index
+
+    post "/token-usages", TokenUsageController, :create
+    post "/tokens/release-all", TokenController, :release_all
   end
 
   # Enable LiveDashboard in development
