@@ -14,14 +14,14 @@ defmodule TokenManager.Contexts.Tokens do
 
   def allocate_token(user_id) do
     Repo.transact(fn ->
-      :ok = TokenRepository.lock_pool()
+      with :ok <- TokenRepository.lock_pool() do
+        now = DateTime.utc_now()
 
-      now = DateTime.utc_now()
+        TokenUsageRepository.release_expired(now)
 
-      TokenUsageRepository.release_expired(now)
-
-      with {:ok, token_id} <- select_token(now) do
-        create_usage(token_id, user_id, now)
+        with {:ok, token_id} <- select_token(now) do
+          create_usage(token_id, user_id, now)
+        end
       end
     end)
   end
@@ -57,13 +57,10 @@ defmodule TokenManager.Contexts.Tokens do
 
   def release_expired do
     Repo.transact(fn ->
-      TokenRepository.lock_pool()
-
-      now = DateTime.utc_now()
-
-      {count, _} = TokenUsageRepository.release_expired(now)
-
-      {:ok, count}
+      with :ok <- TokenRepository.lock_pool() do
+        {count, _} = TokenUsageRepository.release_expired(DateTime.utc_now())
+        {:ok, count}
+      end
     end)
   end
 
@@ -92,13 +89,10 @@ defmodule TokenManager.Contexts.Tokens do
 
   def release_all do
     Repo.transact(fn ->
-      TokenRepository.lock_pool()
-
-      now = DateTime.utc_now()
-
-      {count, _} = TokenUsageRepository.release_all(now)
-
-      {:ok, count}
+      with :ok <- TokenRepository.lock_pool() do
+        {count, _} = TokenUsageRepository.release_all(DateTime.utc_now())
+        {:ok, count}
+      end
     end)
   end
 end

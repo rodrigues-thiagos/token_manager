@@ -11,6 +11,12 @@ defmodule TokenManager.Data.Repositories.Tokens.TokenRepository do
     Repo.insert_all(Token, tokens)
   end
 
+  @doc "Serializes pool initialization until the caller's transaction ends."
+  def lock_pool_initialization do
+    Repo.query!("LOCK TABLE tokens IN SHARE ROW EXCLUSIVE MODE")
+    :ok
+  end
+
   def get_available_token(now) do
     TokenQueries.query()
     |> TokenQueries.available(now)
@@ -21,13 +27,17 @@ defmodule TokenManager.Data.Repositories.Tokens.TokenRepository do
 
   @doc "Locks the first permanent token until the caller's transaction ends."
   def lock_pool do
-    TokenQueries.query()
-    |> TokenQueries.order_by_id()
-    |> TokenQueries.limit_one()
-    |> TokenQueries.for_update()
-    |> Repo.one!()
+    token =
+      TokenQueries.query()
+      |> TokenQueries.order_by_id()
+      |> TokenQueries.limit_one()
+      |> TokenQueries.for_update()
+      |> Repo.one()
 
-    :ok
+    case token do
+      nil -> {:error, :pool_not_initialized}
+      %Token{} -> :ok
+    end
   end
 
   def list_tokens(now) do
