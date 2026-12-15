@@ -54,4 +54,16 @@ defmodule TokenManager.Contexts.Tokens do
       expires_at: DateTime.add(now, @token_duration, :second)
     })
   end
+
+  def release_expired do
+    Repo.transact(fn ->
+      TokenRepository.lock_pool()
+
+      now = DateTime.utc_now()
+
+      {count, _} = TokenUsageRepository.release_expired(now)
+
+      {:ok, count}
+    end)
+  end
 end

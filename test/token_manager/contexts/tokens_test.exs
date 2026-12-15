@@ -127,6 +127,39 @@ defmodule TokenManager.Contexts.TokensTest do
     end
   end
 
+  describe "release_expired/0" do
+    test "releases expired usages" do
+      expired_usage = create_expired_usage()
+
+      assert {:ok, 1} = Tokens.release_expired()
+
+      updated_usage = Repo.get!(TokenUsage, expired_usage.id)
+
+      assert %DateTime{} = updated_usage.released_at
+    end
+
+    test "preserves active usages" do
+      assert {:ok, active_usage} =
+               Tokens.allocate_token(Ecto.UUID.generate())
+
+      expired_usage = create_expired_usage()
+
+      assert {:ok, 1} = Tokens.release_expired()
+
+      assert Repo.get!(TokenUsage, active_usage.id).released_at == nil
+
+      assert %DateTime{} =
+               Repo.get!(TokenUsage, expired_usage.id).released_at
+    end
+
+    test "returns zero when there are no expired usages" do
+      assert {:ok, _usage} =
+               Tokens.allocate_token(Ecto.UUID.generate())
+
+      assert {:ok, 0} = Tokens.release_expired()
+    end
+  end
+
   defp create_expired_usage do
     token = Tokens.get_available_token()
     now = DateTime.utc_now()
