@@ -322,6 +322,64 @@ defmodule TokenManager.Contexts.TokensTest do
     end
   end
 
+  describe "release_all/0" do
+    test "releases all active usages and preserves history" do
+      usages =
+        for _ <- 1..5 do
+          assert {:ok, usage} =
+                   Tokens.allocate_token(Ecto.UUID.generate())
+
+          usage
+        end
+
+      assert {:ok, 5} = Tokens.release_all()
+
+      for usage <- usages do
+        assert %DateTime{} =
+                 Repo.get!(TokenUsage, usage.id).released_at
+      end
+
+      assert Repo.aggregate(Token, :count) == 100
+      assert Repo.aggregate(TokenUsage, :count) == 5
+
+      assert Enum.all?(Tokens.list_tokens(), & &1.available)
+    end
+
+    test "releases both active and expired open usages" do
+      assert {:ok, active_usage} =
+               Tokens.allocate_token(Ecto.UUID.generate())
+
+      expired_usage = create_expired_usage()
+
+      assert {:ok, 2} = Tokens.release_all()
+
+      assert %DateTime{} =
+               Repo.get!(TokenUsage, active_usage.id).released_at
+
+      assert %DateTime{} =
+               Repo.get!(TokenUsage, expired_usage.id).released_at
+    end
+
+    test "preserves previously released usages" do
+      usage = create_expired_usage()
+
+      assert {:ok, 1} = Tokens.release_expired()
+
+      released_usage = Repo.get!(TokenUsage, usage.id)
+
+      assert {:ok, _} =
+               Tokens.allocate_token(Ecto.UUID.generate())
+
+      assert {:ok, 1} = Tokens.release_all()
+
+      assert Repo.get!(TokenUsage, usage.id) == released_usage
+    end
+
+    test "returns zero when there are no open usages" do
+      assert {:ok, 0} = Tokens.release_all()
+    end
+  end
+
   defp create_expired_usage do
     token = Tokens.get_available_token()
     now = DateTime.utc_now()

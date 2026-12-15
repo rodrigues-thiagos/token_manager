@@ -36,4 +36,10 @@ defmodule TokenManager.Data.Repositories.Tokens.TokenUsageRepository do
     |> TokenUsageQueries.order_by_newest()
     |> Repo.all()
   end
+
+  def release_all(now) do
+    TokenUsageQueries.query()
+    |> TokenUsageQueries.open()
+    |> Repo.update_all(set: [released_at: now])
+  end
 end
