@@ -29,4 +29,11 @@ defmodule TokenManager.Data.Repositories.Tokens.TokenUsageRepository do
     |> TokenUsageQueries.expired(now)
     |> Repo.update_all(set: [released_at: now])
   end
+
+  def list_by_token_id(token_id) do
+    TokenUsageQueries.query()
+    |> TokenUsageQueries.by_token_id(token_id)
+    |> TokenUsageQueries.order_by_newest()
+    |> Repo.all()
+  end
 end

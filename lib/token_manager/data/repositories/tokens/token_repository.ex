@@ -29,4 +29,20 @@ defmodule TokenManager.Data.Repositories.Tokens.TokenRepository do
 
     :ok
   end
+
+  def list_tokens(now) do
+    TokenQueries.query()
+    |> TokenQueries.with_active_usage(now)
+    |> TokenQueries.order_by_id()
+    |> TokenQueries.select_details()
+    |> Repo.all()
+  end
+
+  def get_token(token_id, now) do
+    TokenQueries.query()
+    |> TokenQueries.by_id(token_id)
+    |> TokenQueries.with_active_usage(now)
+    |> TokenQueries.select_details()
+    |> Repo.one()
+  end
 end

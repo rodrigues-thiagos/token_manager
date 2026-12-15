@@ -31,4 +31,15 @@ defmodule TokenManager.Data.Repositories.Tokens.TokenUsageQueries do
   def limit_one(query) do
     limit(query, 1)
   end
+
+  def by_token_id(query, token_id) do
+    where(query, [usage: usage], usage.token_id == ^token_id)
+  end
+
+  def order_by_newest(query) do
+    order_by(query, [usage: usage],
+      desc: usage.allocated_at,
+      desc: usage.id
+    )
+  end
 end

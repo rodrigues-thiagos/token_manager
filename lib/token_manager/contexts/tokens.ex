@@ -66,4 +66,27 @@ defmodule TokenManager.Contexts.Tokens do
       {:ok, count}
     end)
   end
+
+  def list_tokens do
+    TokenRepository.list_tokens(DateTime.utc_now())
+  end
+
+  def get_token(token_id) do
+    case Ecto.UUID.dump(token_id) do
+      {:ok, _binary} ->
+        case TokenRepository.get_token(token_id, DateTime.utc_now()) do
+          nil -> {:error, :not_found}
+          token -> {:ok, token}
+        end
+
+      :error ->
+        {:error, :invalid_token_id}
+    end
+  end
+
+  def list_token_usages(token_id) do
+    with {:ok, _token} <- get_token(token_id) do
+      {:ok, TokenUsageRepository.list_by_token_id(token_id)}
+    end
+  end
 end
